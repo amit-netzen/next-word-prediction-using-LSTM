@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Folio · Next word predictor</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;width:min(90%,850px);background:#f7f4ea;color:#193c33;font:16px Arial,sans-serif}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{padding:22px 0;border-bottom:1px solid #193c3340}
+strong{font: bold 28px Georgia}small,label{font:bold 11px Arial;text-transform:uppercase;letter-spacing:2px}
+main{text-align:center;margin:clamp(35px,7vh,80px) auto}
+h1{font:normal clamp(42px,7vw,76px)/1.1 Georgia;margin:14px 0}em,main small{color:#a44127}
+p,footer{color:#52665e;line-height:1.55}section{margin:32px auto 20px;text-align:left;background:#fffef9;padding:clamp(18px,4vw,36px);border:1px solid #dedbcf;border-radius:18px;box-shadow:0 12px 28px #46371609}
+textarea{width:100%;border:0;background:none;color:inherit;font:30px/1.4 Georgia;resize:vertical;margin:14px 0}
+button{cursor:pointer;background:none;color:inherit;font:inherit;border:none;padding:8px;border-radius:8px}
+button:hover{background:#e8eadf}button:disabled{opacity:.45;cursor:default}
+#results{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:16px}
+#results button{border:1px solid #ced8cf;font:23px Georgia;padding:16px 2px;overflow-wrap:anywhere}
+#results button:first-child{background:#195242;color:white}
+#results button:hover{transform:translateY(-3px);box-shadow:0 5px 8px #0001}
+span{display:block;font:13px Arial;margin-top:7px;opacity:.8}
+hr{border:none;border-top:1px solid #dedbcf;margin:0 0 24px}
+nav button{border:1px solid #cdd2c6;border-radius:24px;margin:4px;padding:9px 15px;font-size:14px}
+footer{border-top:1px solid #193c3340;border-bottom:none;font-size:13px}
+@media(max-width:630px){#results{grid-template-columns:1fr 1fr}#results button:first-child{grid-column:span 2}#results button{padding:8px}small,label{letter-spacing:1px}}
+</style>
+<header><strong>❦ Folio</strong><small>Hamlet &nbsp; / &nbsp; LSTM</small></header>
+<main><small>William Shakespeare · Hamlet</small>
+<h1>What comes <em>next?</em></h1>
+<p>Start a line and pick a word to continue it.</p>
+<section>
+<div class="row"><label for="line">Your line</label><div><button id="undo" disabled>↶ Undo</button><button id="clear">Clear</button></div></div>
+<textarea id="line" rows="2" maxlength="500" placeholder="Write a few words…">My lord</textarea>
+<hr><div class="row"><small>Next words</small><span id="status" role="status">Loading model…</span></div>
+<div id="results"></div>
+</section>
+<nav>Try <button>To be or not to</button><button>There is a</button><button>I know not</button></nav>
+</main>
+<footer>Predictions run on your device.<div>Scores are estimates within the model’s vocabulary.</div></footer>
+<script src="model.js"></script>
+<script>
+const $=id=>document.getElementById(id),line=$('line'),stack=[]
+let model,data
+function update(){
+  $('undo').disabled=!stack.length
+  if(!data)return
+  const choices=predict(model,data,line.value)
+  $('status').textContent=choices.length?'Select to append':line.value.trim()?'Try a familiar word like “lord”.':'Type a phrase to begin.'
+  $('results').replaceChildren(...choices.map(([word,p])=>{
+    const b=document.createElement('button'),score=document.createElement('span')
+    b.textContent=word
+    score.textContent=(100*p).toFixed(1)+'%'
+    b.append(score)
+    b.disabled=line.value.trimEnd().length+1+word.length>500
+    b.onclick=()=>change(line.value.trimEnd()+' '+word)
+    return b
+  }))
+}
+function change(s,save=true){
+  if(save)stack.push(line.value)
+  line.value=s
+  update()
+  line.focus()
+}
+line.oninput=()=>{stack.length=0;update()}
+$('clear').onclick=()=>change('')
+$('undo').onclick=()=>change(stack.pop(),false)
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>change(b.textContent))
+Promise.all([fetch('model.json').then(r=>r.json()),fetch('weights.bin').then(r=>r.arrayBuffer())])
+.then(([m,w])=>{model=m;data=new Float32Array(w);update()})
+.catch(()=> $('status').textContent='Model unavailable. Refresh to retry.')
+</script></html>
+
